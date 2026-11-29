@@ -1891,6 +1891,24 @@ async function startApp() {
       }
     });
 
+    globeKeyManager.on("double-tap", async (hotkey) => {
+      hotkeyManager.logHotkeyEvent("macos-native", "double-tap", hotkey);
+      if (hotkeyManager.slotHasHotkey("voiceAgent", hotkey)) {
+        windowManager.sendToggleVoiceAgent();
+      }
+      if (hotkeyManager.slotHasHotkey("translation", hotkey)) {
+        windowManager.sendToggleTranslation();
+      }
+      if (hotkeyManager.slotHasHotkey("meeting", hotkey)) {
+        windowManager.sendToggleMeeting?.();
+      }
+      if (!hotkeyManager.slotHasHotkey("dictation", hotkey)) return;
+      if (!isLiveWindow(windowManager.mainWindow)) return;
+      if (windowManager.isDictationProcessing()) return;
+      if (textEditMonitor) textEditMonitor.captureTargetPid();
+      windowManager.sendToggleDictation();
+    });
+
     const MAC_NATIVE_HOTKEY_SLOTS = ["dictation", "voiceAgent", "translation"];
     const syncMacNativeHotkeyConfiguration = () => {
       globeKeyManager.setConfiguration(

@@ -1190,6 +1190,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     ipcRenderer.on("globe-key-released", listener);
     return () => ipcRenderer.removeListener("globe-key-released", listener);
   },
+  onTraySttModeChanged: (callback) => {
+    const listener = (_event, payload) => callback?.(payload);
+    ipcRenderer.on("tray-stt-mode-changed", listener);
+    return () => ipcRenderer.removeListener("tray-stt-mode-changed", listener);
+  },
 
   // Hotkey registration events (for notifying user when hotkey fails)
   onHotkeyFallbackUsed: (callback) => {

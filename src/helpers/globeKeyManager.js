@@ -299,6 +299,11 @@ class GlobeKeyManager extends EventEmitter {
             if (button) {
               this.emit("mouse-button-up", button);
             }
+          } else if (line.startsWith("DOUBLE_TAP:")) {
+            const key = line.replace("DOUBLE_TAP:", "").trim();
+            if (key) {
+              this.emit("double-tap", key);
+            }
           }
         });
     });

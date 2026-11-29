@@ -3,6 +3,7 @@ const path = require("path");
 const fs = require("fs");
 const debugLogger = require("./debugLogger");
 const { i18nMain } = require("./i18nMain");
+const { broadcastToWindows } = require("./windowBroadcast");
 const { windowsTrayIdentity } = require("../../package.json");
 
 // Permanent identity for signed production Windows builds; keep across releases.
@@ -23,6 +24,24 @@ class TrayManager {
     this.controlPanelWindow = null;
     this.windowManager = null;
     this.attachedControlPanels = new WeakSet();
+    this.sttMode = process.env.LOCAL_TRANSCRIPTION_PROVIDER === "nvidia" ? "nvidia" : "whisper";
+  }
+
+  setSttMode(mode) {
+    this.sttMode = mode === "nvidia" ? "nvidia" : "whisper";
+    this.updateTrayMenu();
+  }
+
+  switchSttMode(provider) {
+    const next = provider === "nvidia" ? "nvidia" : "whisper";
+    this.sttMode = next;
+    process.env.LOCAL_TRANSCRIPTION_PROVIDER = next;
+    broadcastToWindows("tray-stt-mode-changed", {
+      provider: next,
+      parakeetModel: "parakeet-tdt-0.6b-v3",
+      whisperModel: "turbo-q5",
+    });
+    this.updateTrayMenu();
   }
 
   setWindows(mainWindow, controlPanelWindow) {
@@ -288,6 +307,19 @@ class TrayManager {
         label: i18nMain.t("app.commandMenu.startMeetingRecording"),
         enabled: !this.windowManager?.getMeetingRecordingRefusal?.(),
         click: () => this.windowManager?.startManualMeeting({ startSource: "tray" }),
+      },
+      { type: "separator" },
+      {
+        label: "STT: Parakeet TDT v3 (EN · Fast)",
+        type: "radio",
+        checked: this.sttMode === "nvidia",
+        click: () => this.switchSttMode("nvidia"),
+      },
+      {
+        label: "STT: Whisper Turbo Q5 (EN + VI)",
+        type: "radio",
+        checked: this.sttMode !== "nvidia",
+        click: () => this.switchSttMode("whisper"),
       },
       { type: "separator" },
       {

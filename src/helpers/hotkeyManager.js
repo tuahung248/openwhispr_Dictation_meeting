@@ -78,6 +78,10 @@ function isMouseButtonHotkey(hotkey) {
   return /^MouseButton[45]$/i.test(hotkey || "");
 }
 
+function isDoubleTapHotkey(hotkey) {
+  return /^Double(Control|Option|Command|Shift)$/i.test(hotkey || "");
+}
+
 // macOS only reports a release for keys the native listener watches (Globe,
 // right-side modifiers, mouse buttons) and for modifier chords. A lone regular
 // key goes through globalShortcut, which autorepeats and never reports release.
@@ -86,6 +90,7 @@ function lacksMacReleaseSignal(hotkey) {
     !hotkey.includes("+") &&
     !isGlobeLikeHotkey(hotkey) &&
     !isMouseButtonHotkey(hotkey) &&
+    !isDoubleTapHotkey(hotkey) &&
     !isRightSideModifier(hotkey)
   );
 }
@@ -538,7 +543,13 @@ class HotkeyManager extends EventEmitter {
     const keys = [];
     for (const [slotName, slot] of this.slots) {
       for (const hotkey of slot.hotkeys ?? []) {
-        if (!hotkey || isGlobeLikeHotkey(hotkey) || isMouseButtonHotkey(hotkey)) continue;
+        if (
+          !hotkey ||
+          isGlobeLikeHotkey(hotkey) ||
+          isMouseButtonHotkey(hotkey) ||
+          isDoubleTapHotkey(hotkey)
+        )
+          continue;
         const pushToTalk = slotName === "dictation" && activationMode === "push";
         if (pushToTalk || isModifierOnlyHotkey(hotkey) || isRightSideModifier(hotkey)) {
           keys.push(hotkey);
@@ -704,7 +715,21 @@ class HotkeyManager extends EventEmitter {
 
     for (const slotName of slotNames) {
       for (const hotkey of this.getSlotHotkeys(slotName)) {
-        if (isMouseButtonHotkey(hotkey)) {
+        if (isDoubleTapHotkey(hotkey)) {
+        if (process.platform !== "darwin") {
+          return {
+            success: false,
+            hotkey,
+            error: "Double-tap hotkeys are currently supported on macOS only.",
+          };
+        }
+        debugLogger.log(
+          `[HotkeyManager] Double-tap "${hotkey}" set - using macOS native listener`
+        );
+        return { success: true, hotkey, accelerator: null };
+      }
+
+      if (isMouseButtonHotkey(hotkey)) {
           mouseButtons.add(hotkey);
         } else if (isGlobeLikeHotkey(hotkey)) {
           suppressGlobeAction = true;
@@ -749,6 +774,20 @@ class HotkeyManager extends EventEmitter {
   // hotkeys handled by native listeners.
   _registerSingleHotkey(hotkey, callback) {
     try {
+      if (isDoubleTapHotkey(hotkey)) {
+        if (process.platform !== "darwin") {
+          return {
+            success: false,
+            hotkey,
+            error: "Double-tap hotkeys are currently supported on macOS only.",
+          };
+        }
+        debugLogger.log(
+          `[HotkeyManager] Double-tap "${hotkey}" set - using macOS native listener`
+        );
+        return { success: true, hotkey, accelerator: null };
+      }
+
       if (isMouseButtonHotkey(hotkey)) {
         if (process.platform !== "darwin") {
           return { success: false, hotkey, error: i18nMain.t("hotkey.errors.mouseButtonOnlyMac") };
@@ -949,6 +988,7 @@ class HotkeyManager extends EventEmitter {
     const accelerator =
       isGlobeLikeHotkey(hotkey) ||
       isMouseButtonHotkey(hotkey) ||
+      isDoubleTapHotkey(hotkey) ||
       isRightSideModifier(hotkey) ||
       isModifierOnlyHotkey(hotkey)
         ? null
@@ -1829,3 +1869,4 @@ module.exports.isGlobeLikeHotkey = isGlobeLikeHotkey;
 module.exports.isModifierOnlyHotkey = isModifierOnlyHotkey;
 module.exports.isRightSideModifier = isRightSideModifier;
 module.exports.isMouseButtonHotkey = isMouseButtonHotkey;
+module.exports.isDoubleTapHotkey = isDoubleTapHotkey;

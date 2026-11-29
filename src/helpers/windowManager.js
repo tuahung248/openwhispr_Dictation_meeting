@@ -119,7 +119,7 @@ class WindowManager {
     this.winPushState = null;
     this._nativeKeyListenersReady = false;
     this._cachedActivationMode = "tap";
-    this._floatingIconAutoHide = false;
+    this._floatingIconAutoHide = true;
     this._panelStartPosition = "bottom-right";
     this._activeHorizontalDirection = null;
     this._isDictatingToggle = false;

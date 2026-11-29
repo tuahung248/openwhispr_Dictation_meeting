@@ -3,6 +3,10 @@ import Darwin
 
 var fnIsDown = false
 var fnInterrupted = false
+var controlIsDown = false
+var controlInterrupted = false
+var lastControlTapUpTime: TimeInterval = 0
+let doubleTapWindowSec: TimeInterval = 0.4
 var lastModifierFlags: NSEvent.ModifierFlags = []
 var suppressedMouseButtons: Set<String> = []
 
@@ -308,6 +312,29 @@ guard let monitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, h
     }
 
     let currentModifiers = flags.intersection(modifierMask)
+    let onlyControl = currentModifiers == .control && !containsFn
+    if onlyControl && !controlIsDown {
+        controlIsDown = true
+        controlInterrupted = false
+    } else if controlIsDown && flags.contains(.control) && (currentModifiers != .control || containsFn) {
+        controlInterrupted = true
+        lastControlTapUpTime = 0
+    } else if !flags.contains(.control) && controlIsDown {
+        controlIsDown = false
+        if !controlInterrupted && currentModifiers.isEmpty {
+            let now = ProcessInfo.processInfo.systemUptime
+            if lastControlTapUpTime > 0 && (now - lastControlTapUpTime) <= doubleTapWindowSec {
+                lastControlTapUpTime = 0
+                emit("DOUBLE_TAP:DoubleControl")
+            } else {
+                lastControlTapUpTime = now
+            }
+        } else {
+            lastControlTapUpTime = 0
+        }
+        controlInterrupted = false
+    }
+
     if currentModifiers != lastModifierFlags {
         let released = lastModifierFlags.subtracting(currentModifiers)
         for (flag, name) in releases {
@@ -329,6 +356,10 @@ let keyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { _ in
     if fnIsDown && !fnInterrupted {
         fnInterrupted = true
         emit("FN_INTERRUPTED")
+    }
+    if controlIsDown {
+        controlInterrupted = true
+        lastControlTapUpTime = 0
     }
 }
 

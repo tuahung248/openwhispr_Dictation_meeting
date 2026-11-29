@@ -278,6 +278,7 @@ export function HotkeyInput({
     shift: false,
   });
   const modifierCodesRef = useRef<Partial<Record<ModifierKind, string>>>({});
+  const lastControlTapRef = useRef<number>(0);
   const platform = getPlatform();
   const isMac = platform === "darwin";
 
@@ -422,6 +423,7 @@ export function HotkeyInput({
       const hotkey = mapKeyboardEventToHotkey(e.nativeEvent);
       if (hotkey) {
         keyDownTimeRef.current = 0;
+        lastControlTapRef.current = 0;
         if (fnHeldRef.current) {
           fnCapturedKeyRef.current = true;
           finalizeCapture(`Fn+${hotkey}`);
@@ -449,36 +451,57 @@ export function HotkeyInput({
 
       if (wasHoldingModifiers && MODIFIER_CODES.has(e.nativeEvent.code)) {
         const holdDuration = Date.now() - keyDownTimeRef.current;
-        const capture = resolveModifierOnlyCapture(
-          heldModifiersRef.current,
-          modifierCodesRef.current
-        );
+        const isBareControlTap =
+          isMac &&
+          (e.nativeEvent.code === "ControlLeft" || e.nativeEvent.code === "ControlRight") &&
+          heldModifiersRef.current.ctrl &&
+          !heldModifiersRef.current.meta &&
+          !heldModifiersRef.current.alt &&
+          !heldModifiersRef.current.shift &&
+          !fnHeldRef.current &&
+          holdDuration < 350;
 
-        if (
-          capture?.kind === "hotkey" &&
-          shouldAcceptModifierOnlyCapture(capture.hotkey, holdDuration)
-        ) {
-          attempted = true;
-          if (fnHeldRef.current) {
-            fnCapturedKeyRef.current = true;
-            finalizeCapture(`Fn+${capture.hotkey}`);
+        if (isBareControlTap) {
+          const now = Date.now();
+          if (lastControlTapRef.current > 0 && now - lastControlTapRef.current <= 400) {
+            lastControlTapRef.current = 0;
+            attempted = true;
+            finalizeCapture("DoubleControl");
           } else {
-            finalizeCapture(capture.hotkey);
+            lastControlTapRef.current = now;
           }
-        } else if (
-          capture?.kind === "needsRightSide" &&
-          hasMetModifierOnlyHoldThreshold(holdDuration) &&
-          !fnHeldRef.current
-        ) {
-          // Silently dropping this release is what made a left-side Option or
-          // Control look like the field was ignoring the key entirely.
-          attempted = true;
-          rejectCapture(
-            t("hotkeyInput.singleModifierNeedsRightSide", {
-              key: capture.held,
-              alternative: capture.rightSide,
-            })
+        } else {
+          const capture = resolveModifierOnlyCapture(
+            heldModifiersRef.current,
+            modifierCodesRef.current
           );
+
+          if (
+            capture?.kind === "hotkey" &&
+            shouldAcceptModifierOnlyCapture(capture.hotkey, holdDuration)
+          ) {
+            attempted = true;
+            if (fnHeldRef.current) {
+              fnCapturedKeyRef.current = true;
+              finalizeCapture(`Fn+${capture.hotkey}`);
+            } else {
+              finalizeCapture(capture.hotkey);
+            }
+          } else if (
+            capture?.kind === "needsRightSide" &&
+            hasMetModifierOnlyHoldThreshold(holdDuration) &&
+            !fnHeldRef.current
+          ) {
+            // Silently dropping this release is what made a left-side Option or
+            // Control look like the field was ignoring the key entirely.
+            attempted = true;
+            rejectCapture(
+              t("hotkeyInput.singleModifierNeedsRightSide", {
+                key: capture.held,
+                alternative: capture.rightSide,
+              })
+            );
+          }
         }
       }
 
@@ -518,6 +541,7 @@ export function HotkeyInput({
     if (!disabled) {
       setIsCapturing(true);
       setValidationWarning(null);
+      lastControlTapRef.current = 0;
       clearFnHeld();
       window.electronAPI?.setHotkeyListeningMode?.(true);
     }
@@ -527,6 +551,7 @@ export function HotkeyInput({
     setIsCapturing(false);
     setActiveModifiers([]);
     setValidationWarning(null);
+    lastControlTapRef.current = 0;
     clearFnHeld();
     window.electronAPI?.setHotkeyListeningMode?.(false);
     onBlur?.();

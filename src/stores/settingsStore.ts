@@ -1822,14 +1822,86 @@ function createSecretSetter(
 
 export const MAX_TRANSLATION_TARGETS = 5;
 
+if (isBrowser && localStorage.getItem("localDefaultMigrated_v5") !== "true") {
+  if (
+    !localStorage.getItem("cloudTranscriptionMode") ||
+    localStorage.getItem("cloudTranscriptionMode") === "openwhispr"
+  ) {
+    localStorage.setItem("useLocalWhisper", "true");
+    localStorage.setItem("whisperModel", "turbo-q5");
+    localStorage.setItem("parakeetModel", "parakeet-tdt-0.6b-v3");
+    localStorage.setItem("transcriptionMode", "local");
+    localStorage.setItem("cloudTranscriptionMode", "byok");
+  }
+  if (
+    !localStorage.getItem("cleanupMode") ||
+    localStorage.getItem("cleanupMode") === "openwhispr" ||
+    !localStorage.getItem("cleanupCloudMode") ||
+    localStorage.getItem("cleanupCloudMode") === "openwhispr"
+  ) {
+    localStorage.setItem("cleanupMode", "providers");
+    localStorage.setItem("cleanupCloudMode", "byok");
+    localStorage.setItem("cleanupProvider", "custom");
+    localStorage.setItem("cleanupModel", "qwen2.5:3b");
+    localStorage.setItem("cleanupCloudBaseUrl", "http://localhost:11434/v1");
+  }
+  if (
+    !localStorage.getItem("meetingTranscriptionMode") ||
+    localStorage.getItem("meetingTranscriptionMode") === "openwhispr"
+  ) {
+    localStorage.setItem("meetingTranscriptionMode", "local");
+    localStorage.setItem("meetingUseLocalWhisper", "true");
+    localStorage.setItem("meetingWhisperModel", "turbo-q5");
+    localStorage.setItem("meetingParakeetModel", "parakeet-tdt-0.6b-v3");
+    localStorage.setItem("meetingCloudTranscriptionMode", "byok");
+  }
+  if (
+    !localStorage.getItem("uploadTranscriptionMode") ||
+    localStorage.getItem("uploadTranscriptionMode") === "openwhispr"
+  ) {
+    localStorage.setItem("uploadTranscriptionMode", "local");
+    localStorage.setItem("uploadUseLocalWhisper", "true");
+    localStorage.setItem("uploadWhisperModel", "turbo-q5");
+    localStorage.setItem("uploadParakeetModel", "parakeet-tdt-0.6b-v3");
+    localStorage.setItem("uploadCloudTranscriptionMode", "byok");
+  }
+  if (
+    !localStorage.getItem("noteFormattingMode") ||
+    localStorage.getItem("noteFormattingMode") === "openwhispr"
+  ) {
+    localStorage.setItem("noteFormattingMode", "providers");
+    localStorage.setItem("noteFormattingProvider", "custom");
+    localStorage.setItem("noteFormattingModel", "qwen2.5:3b");
+    localStorage.setItem("noteFormattingCloudMode", "byok");
+    localStorage.setItem("noteFormattingCloudBaseUrl", "http://localhost:11434/v1");
+  }
+  localStorage.setItem("useCleanupModel", "true");
+  localStorage.setItem("floatingIconAutoHide", "true");
+  localStorage.setItem("localDefaultMigrated_v5", "true");
+}
+
+if (isBrowser && window.electronAPI?.onTraySttModeChanged) {
+  window.electronAPI.onTraySttModeChanged(({ provider, parakeetModel, whisperModel }) => {
+    const state = useSettingsStore.getState();
+    state.setUseLocalWhisper(true);
+    state.setLocalTranscriptionProvider(provider);
+    state.setMeetingLocalTranscriptionProvider?.(provider);
+    if (provider === "nvidia") {
+      state.setParakeetModel(parakeetModel);
+    } else {
+      state.setWhisperModel(whisperModel);
+    }
+  });
+}
+
 export const useSettingsStore = create<SettingsState>()((set, get) => ({
   uiLanguage: normalizeUiLanguage(
     isBrowser ? localStorage.getItem("uiLanguage") || i18n.language : null
   ),
-  useLocalWhisper: readBoolean("useLocalWhisper", false),
-  whisperModel: readString("whisperModel", "base"),
+  useLocalWhisper: readBoolean("useLocalWhisper", true),
+  whisperModel: readString("whisperModel", "turbo-q5"),
   localTranscriptionProvider: readLocalProvider("localTranscriptionProvider"),
-  parakeetModel: readString("parakeetModel", ""),
+  parakeetModel: readString("parakeetModel", "parakeet-tdt-0.6b-v3"),
   cohereModel: readString("cohereModel", DEFAULT_COHERE_MODEL),
   allowOpenAIFallback: readBoolean("allowOpenAIFallback", false),
   allowLocalFallback: readBoolean("allowLocalFallback", false),
@@ -1851,9 +1923,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   reasoningModelByProvider: readModelMemory("reasoningModelByProvider"),
   // Secrets aren't hydrated yet at construction; the BYOK default is set
   // post-hydration in initializeSettings.
-  cloudTranscriptionMode: readString("cloudTranscriptionMode", "openwhispr"),
-  cleanupCloudMode: readString("cleanupCloudMode", "openwhispr"),
-  cleanupCloudBaseUrl: readString("cleanupCloudBaseUrl", API_ENDPOINTS.OPENAI_BASE),
+  cloudTranscriptionMode: readString("cloudTranscriptionMode", "byok"),
+  cleanupCloudMode: readString("cleanupCloudMode", "byok"),
+  cleanupCloudBaseUrl: readString("cleanupCloudBaseUrl", "http://localhost:11434/v1"),
   cortiEnvironment: readString("cortiEnvironment", "us"),
   cortiTenant: readString("cortiTenant", "base"),
   customDictionary: readStringArray("customDictionary", []),
@@ -1871,8 +1943,8 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   autoGenerateNoteTitle: readBoolean("autoGenerateNoteTitle", true),
   useCleanupModel: readBoolean("useCleanupModel", true),
   useDictationAgent: readBoolean("useDictationAgent", true),
-  cleanupModel: readString("cleanupModel", ""),
-  cleanupProvider: readString("cleanupProvider", "openai"),
+  cleanupModel: readString("cleanupModel", "qwen2.5:3b"),
+  cleanupProvider: readString("cleanupProvider", "custom"),
 
   // Secrets hydrate from main process in initializeSettings, never from localStorage.
   openaiApiKey: "",
@@ -1957,7 +2029,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   saveDiscardedTranscriptions: readBoolean("saveDiscardedTranscriptions", false),
   audioCuesEnabled: readBoolean("audioCuesEnabled", true),
   pauseMediaOnDictation: readBoolean("pauseMediaOnDictation", false),
-  floatingIconAutoHide: readBoolean("floatingIconAutoHide", false),
+  floatingIconAutoHide: readBoolean("floatingIconAutoHide", true),
   startMinimized: readBoolean("startMinimized", false),
   notificationsEnabled: readBoolean("notificationsEnabled", true),
   notifyMeetingDetection: readBoolean("notifyMeetingDetection", true),
@@ -2035,9 +2107,9 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   isSignedIn: readBoolean("isSignedIn", false),
 
   transcriptionMode: (() => {
-    const v = readString("transcriptionMode", "openwhispr");
+    const v = readString("transcriptionMode", "local");
     if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "openwhispr" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
   remoteTranscriptionType: (() => {
     const v = readString("remoteTranscriptionType", "lan");
@@ -2047,7 +2119,7 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   remoteTranscriptionModel: readString("remoteTranscriptionModel", ""),
   selfHostedSttHeaders: { dictation: [], upload: [] },
   cleanupMode: (() => {
-    const v = readString("cleanupMode", "openwhispr");
+    const v = readString("cleanupMode", "providers");
     if (
       v === "openwhispr" ||
       v === "providers" ||
@@ -2056,25 +2128,25 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "providers" as InferenceMode;
   })(),
   cleanupRemoteUrl: readString("cleanupRemoteUrl", ""),
   keepLocalModelLoaded: readBoolean("keepLocalModelLoaded", false),
 
   meetingTranscriptionMode: (() => {
-    const v = readString("meetingTranscriptionMode", "openwhispr");
+    const v = readString("meetingTranscriptionMode", "local");
     if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "openwhispr" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
-  meetingUseLocalWhisper: readBoolean("meetingUseLocalWhisper", false),
-  meetingWhisperModel: readString("meetingWhisperModel", ""),
+  meetingUseLocalWhisper: readBoolean("meetingUseLocalWhisper", true),
+  meetingWhisperModel: readString("meetingWhisperModel", "turbo-q5"),
   meetingLocalTranscriptionProvider: readScopedLocalProvider("meetingLocalTranscriptionProvider"),
-  meetingParakeetModel: readString("meetingParakeetModel", ""),
+  meetingParakeetModel: readString("meetingParakeetModel", "parakeet-tdt-0.6b-v3"),
   meetingCohereModel: readString("meetingCohereModel", ""),
   meetingCloudTranscriptionProvider: readString("meetingCloudTranscriptionProvider", ""),
   meetingCloudTranscriptionModel: readString("meetingCloudTranscriptionModel", ""),
   meetingCloudTranscriptionBaseUrl: readString("meetingCloudTranscriptionBaseUrl", ""),
-  meetingCloudTranscriptionMode: readString("meetingCloudTranscriptionMode", ""),
+  meetingCloudTranscriptionMode: readString("meetingCloudTranscriptionMode", "byok"),
   meetingRemoteTranscriptionType: (() => {
     const v = readString("meetingRemoteTranscriptionType", "lan");
     return v === "openai-compatible" ? "openai-compatible" : ("lan" as SelfHostedType);
@@ -2082,24 +2154,24 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
   meetingRemoteTranscriptionUrl: readString("meetingRemoteTranscriptionUrl", ""),
 
   uploadTranscriptionMode: (() => {
-    const v = readString("uploadTranscriptionMode", "openwhispr");
+    const v = readString("uploadTranscriptionMode", "local");
     if (v === "openwhispr" || v === "providers" || v === "local" || v === "self-hosted") return v;
-    return "openwhispr" as InferenceMode;
+    return "local" as InferenceMode;
   })(),
-  uploadUseLocalWhisper: readBoolean("uploadUseLocalWhisper", false),
-  uploadWhisperModel: readString("uploadWhisperModel", ""),
+  uploadUseLocalWhisper: readBoolean("uploadUseLocalWhisper", true),
+  uploadWhisperModel: readString("uploadWhisperModel", "turbo-q5"),
   uploadLocalTranscriptionProvider: readScopedLocalProvider("uploadLocalTranscriptionProvider"),
-  uploadParakeetModel: readString("uploadParakeetModel", ""),
+  uploadParakeetModel: readString("uploadParakeetModel", "parakeet-tdt-0.6b-v3"),
   uploadCohereModel: readString("uploadCohereModel", ""),
   uploadCloudTranscriptionProvider: readString("uploadCloudTranscriptionProvider", ""),
   uploadCloudTranscriptionModel: readString("uploadCloudTranscriptionModel", ""),
   uploadCloudTranscriptionBaseUrl: readString("uploadCloudTranscriptionBaseUrl", ""),
-  uploadCloudTranscriptionMode: readString("uploadCloudTranscriptionMode", ""),
+  uploadCloudTranscriptionMode: readString("uploadCloudTranscriptionMode", "byok"),
   uploadRemoteTranscriptionUrl: readString("uploadRemoteTranscriptionUrl", ""),
   uploadRemoteTranscriptionModel: readString("uploadRemoteTranscriptionModel", ""),
 
   noteFormattingMode: (() => {
-    const v = readString("noteFormattingMode", "openwhispr");
+    const v = readString("noteFormattingMode", "providers");
     if (
       v === "openwhispr" ||
       v === "providers" ||
@@ -2108,12 +2180,12 @@ export const useSettingsStore = create<SettingsState>()((set, get) => ({
       v === "enterprise"
     )
       return v;
-    return "openwhispr" as InferenceMode;
+    return "providers" as InferenceMode;
   })(),
-  noteFormattingProvider: readString("noteFormattingProvider", ""),
-  noteFormattingModel: readString("noteFormattingModel", ""),
-  noteFormattingCloudMode: readString("noteFormattingCloudMode", ""),
-  noteFormattingCloudBaseUrl: readString("noteFormattingCloudBaseUrl", ""),
+  noteFormattingProvider: readString("noteFormattingProvider", "custom"),
+  noteFormattingModel: readString("noteFormattingModel", "qwen2.5:3b"),
+  noteFormattingCloudMode: readString("noteFormattingCloudMode", "byok"),
+  noteFormattingCloudBaseUrl: readString("noteFormattingCloudBaseUrl", "http://localhost:11434/v1"),
   noteFormattingRemoteUrl: readString("noteFormattingRemoteUrl", ""),
   noteFormattingCustomApiKey: readString("noteFormattingCustomApiKey", ""),
 

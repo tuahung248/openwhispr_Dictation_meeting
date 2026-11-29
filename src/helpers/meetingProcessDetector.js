@@ -10,6 +10,9 @@ const BUNDLE_ID_MAP = {
   "com.microsoft.teams2": "teams",
   "com.cisco.webexmeetingsapp": "webex",
   "com.apple.FaceTime": "facetime",
+  "com.tinyspeck.slackmacgap": "slack",
+  "com.hnc.Discord": "discord",
+  "net.whatsapp.WhatsApp": "whatsapp",
 };
 
 const BUNDLE_APP_NAMES = {
@@ -17,6 +20,9 @@ const BUNDLE_APP_NAMES = {
   teams: "Microsoft Teams",
   webex: "Webex",
   facetime: "FaceTime",
+  slack: "Slack",
+  discord: "Discord",
+  whatsapp: "WhatsApp",
 };
 
 const MEETING_APPS = {
@@ -140,6 +146,9 @@ class MeetingProcessDetector extends EventEmitter {
         { match: "microsoft teams", processKey: "teams" },
         { match: "webex", processKey: "webex" },
         { match: "facetime", processKey: "facetime" },
+        { match: "slack", processKey: "slack" },
+        { match: "discord", processKey: "discord" },
+        { match: "whatsapp", processKey: "whatsapp" },
       ];
       for (const { match, processKey } of darwinProcessNames) {
         if (processList.some((p) => p.includes(match))) {

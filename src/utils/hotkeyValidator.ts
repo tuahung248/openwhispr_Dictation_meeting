@@ -1,5 +1,6 @@
 import {
   formatHotkeyLabelForPlatform,
+  isDoubleTapHotkey,
   isGlobeLikeHotkey,
   isMouseButtonHotkey,
   parseHotkeyList,
@@ -595,6 +596,16 @@ export function validateHotkey(
       return {
         valid: false,
         error: "Mouse button hotkeys are currently supported on macOS only.",
+      };
+    }
+    return { valid: true };
+  }
+
+  if (isDoubleTapHotkey(hotkey)) {
+    if (platform !== "darwin") {
+      return {
+        valid: false,
+        error: "Double-tap hotkeys are currently supported on macOS only.",
       };
     }
     return { valid: true };

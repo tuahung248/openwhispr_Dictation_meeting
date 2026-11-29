@@ -1378,7 +1378,10 @@ export default function OnboardingFlow({ onComplete }: OnboardingFlowProps) {
   // While the setup decision is pending, a disabled Continue stands in for Skip.
   const showsSkip =
     !setupDecisionPending &&
-    ((demoStep && !canContinue) || (notesStep && notesFooterAction === "skip"));
+    ((demoStep && !canContinue) ||
+      (currentStepId === "assistant-hotkey" && !canContinue) ||
+      currentStepId === "local-setup" ||
+      (notesStep && notesFooterAction === "skip"));
 
   return (
     <>

@@ -43,6 +43,10 @@ export function isMouseButtonHotkey(hotkey: string): boolean {
   return /^MouseButton[45]$/i.test(hotkey || "");
 }
 
+export function isDoubleTapHotkey(hotkey: string): boolean {
+  return /^Double(Control|Option|Command|Shift)$/i.test(hotkey || "");
+}
+
 /**
  * Display label for a side-qualified modifier token ("RightOption" →
  * "Right Option", "LeftControl" → "Left Ctrl"), or null when the token carries
@@ -148,6 +152,11 @@ export function formatHotkeyLabelForPlatform(hotkey: string, platform: Platform)
     return hotkey === "MouseButton4" ? "Mouse Button 4" : "Mouse Button 5";
   }
 
+  if (isDoubleTapHotkey(hotkey)) {
+    if (hotkey === "DoubleControl") return "Ctrl Ctrl";
+    return `Double ${hotkey.replace(/^Double/i, "")}`;
+  }
+
   if (hotkey.includes("+")) {
     const parts = hotkey.split("+");
     const formattedParts = parts.map(
@@ -216,7 +225,7 @@ export function isValidHotkeyFormat(hotkey: string): boolean {
     return false;
   }
 
-  if (isGlobeLikeHotkey(hotkey) || isMouseButtonHotkey(hotkey)) {
+  if (isGlobeLikeHotkey(hotkey) || isMouseButtonHotkey(hotkey) || isDoubleTapHotkey(hotkey)) {
     return true;
   }
 

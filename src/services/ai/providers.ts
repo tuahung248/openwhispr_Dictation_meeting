@@ -22,6 +22,27 @@ import { guardLanguageModel } from "./policyModel";
 // APIs (fs, process, AWS credential chain) that don't work in the browser.
 // See `src/helpers/enterpriseAiProviders.js` for the main-process counterpart.
 
+const OLLAMA_URL_PATTERN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):11434(?:\/|$)/i;
+const OLLAMA_DEFAULT_KEEP_ALIVE = "3m";
+
+export function withOllamaKeepAlive(
+  keepAlive: string,
+  baseFetch: typeof fetch = fetch
+): typeof fetch {
+  return (input, init) => {
+    if (typeof init?.body === "string") {
+      try {
+        const body = JSON.parse(init.body);
+        if (body.keep_alive === undefined) {
+          body.keep_alive = keepAlive;
+          init = { ...init, body: JSON.stringify(body) };
+        }
+      } catch {}
+    }
+    return baseFetch(input, init);
+  };
+}
+
 // OpenRouter's reasoning control is a top-level request field the AI SDK
 // can't emit — inject it at the fetch boundary.
 const withReasoning =
@@ -71,14 +92,17 @@ async function createAIModel(
     case "corti":
       // Corti's gateway is Chat Completions-compatible, not the OpenAI Responses API.
       return createOpenAI({ apiKey, baseURL: API_ENDPOINTS.CORTI_MODELS_BASE }).chat(model);
-    case "custom":
+    case "custom": {
       // Custom OpenAI-compatible servers implement Chat Completions, not the Responses API.
       // One model instance answers one turn, so its session header is that turn's.
+      const isOllama = Boolean(baseURL && OLLAMA_URL_PATTERN.test(baseURL));
       return createOpenAI({
-        apiKey,
+        apiKey: apiKey || (isOllama ? "ollama" : ""),
         baseURL,
         headers: openCodeSessionHeaders(baseURL),
+        ...(isOllama ? { fetch: withOllamaKeepAlive(OLLAMA_DEFAULT_KEEP_ALIVE) } : {}),
       }).chat(model);
+    }
     case "openrouter": {
       const reasoning = opts?.disableThinking
         ? { enabled: false }
@@ -92,12 +116,17 @@ async function createAIModel(
         ...(reasoning ? { fetch: withReasoning(reasoning) } : {}),
       }).chat(model);
     }
-    case "local":
+    case "local": {
+      const isOllama = Boolean(baseURL && OLLAMA_URL_PATTERN.test(baseURL));
+      const localFetch = isOllama
+        ? withOllamaKeepAlive(OLLAMA_DEFAULT_KEEP_ALIVE, opts?.fetch ?? fetch)
+        : opts?.fetch;
       return createOpenAI({
         apiKey: apiKey || "no-key",
         baseURL,
-        ...(opts?.fetch ? { fetch: opts.fetch } : {}),
+        ...(localFetch ? { fetch: localFetch } : {}),
       }).chat(model);
+    }
     default:
       throw new Error(`Unsupported AI SDK provider for renderer: ${provider}`);
   }
